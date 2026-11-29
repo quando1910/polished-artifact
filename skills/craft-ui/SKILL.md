@@ -46,7 +46,7 @@ This skill ships a small UI library in its own folder (the folder that holds thi
 6. **Blueprint background.** The main canvas area uses the `.blueprint` class: a faint square grid with a radial light spot. Decorative traces (thin `--trace` polylines ending in small dots) near the edges are optional.
 7. **Header.** Uppercase wordmark (`.13em` tracking) with a short tracked tagline under it (`.eyebrow`, for example `EXPLORE · UNDERSTAND · BUILD`). The layout must work at 375px wide without horizontal scroll.
 8. **Visuals are drawn, not decorative filler.** When the page shows a thing (a device, a system, a flow), draw it as inline SVG in the palette with `#18213d` outlines; isometric is preferred. Never use stock photos, emoji, or a large icon as the main visual. Do not add Three.js or any 3D library unless the project already uses it or the user asks for 3D. Live values sit in `.readout` pills.
-9. **Icons: Lucide only, never hand-drawn.** Load `https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js` (exact version), write `<i data-lucide="NAME"></i>`, call `lucide.createIcons()` after every render that adds icons. Pick NAME from the icon table below; use another Lucide name only when no row fits. Never write `<svg><path …>` for a UI icon, never use emoji or icon fonts. Size and stroke come from tokens.css. Inside a feature row wrap it in `.icon-box`.
+9. **Icons: Lucide only, never hand-drawn.** Load `https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js` (exact version), write `<i data-lucide="NAME"></i>`, call `lucide.createIcons()` after every render that adds icons. Use any icon name that exists in that Lucide version. Never write `<svg><path …>` for a UI icon, never use emoji or icon fonts. Size and stroke come from tokens.css. Inside a feature row wrap it in `.icon-box`.
 10. **Motion is quiet.** Hover = border darkens + 1px lift. Flows (wires, data paths) may animate with `stroke-dashoffset`. No bounces, no large fades. Respect `prefers-reduced-motion`.
 
 ## Page patterns (choose one, use only what fits)
@@ -98,24 +98,6 @@ Never restyle these classes or rebuild their visuals by hand. Write only the mar
 | `.progress` | 6px track `--track`, teal gradient fill |
 | `.eyebrow` | Tiny uppercase muted label above a title |
 
-## Icon table (same concept → same icon, every time)
-
-| Concept | Lucide name | Concept | Lucide name |
-|---|---|---|---|
-| Home | `house` | Lessons / docs | `book-open` |
-| Chip / board / parts | `cpu` | Simulate / demo | `monitor-play` |
-| Run / pause | `play` / `pause` | Copy | `copy` |
-| Expand | `maximize-2` | Settings | `settings` |
-| Theme | `moon` / `sun` | Language | `globe` |
-| Labels | `tag` | Signal / PWM | `activity` |
-| Power / voltage | `zap` | Battery | `battery-medium` |
-| Wi-Fi / Bluetooth | `wifi` / `bluetooth` | Sensor / distance | `radar` |
-| Time / timing | `clock` | Warning | `triangle-alert` |
-| Info | `info` | Motor / gear | `cog` |
-| Direction / swap | `arrow-left-right` | LED / light | `lightbulb` |
-| Temperature | `thermometer` | Speed / gauge | `gauge` |
-| Wire / connection | `cable` | Done | `check` |
-
 Drawn visuals (devices, diagrams, step thumbnails) are NOT icons: draw them with `Craft.iso`.
 
 ## Content voice
@@ -135,7 +117,7 @@ Drawn visuals (devices, diagrams, step thumbnails) are NOT icons: draw them with
 
 - [ ] tokens.css, layout.css and craft.js are copied files, not retyped; page CSS is short.
 - [ ] Opens in cream light mode even with the OS in dark mode.
-- [ ] Every UI icon is `<i data-lucide>` from the icon table; no hand-written icon paths.
+- [ ] Every UI icon is `<i data-lucide>`; no hand-written icon paths.
 - [ ] Only tokens.css colours; no `#fff`, `#000`, purple or default blue links.
 - [ ] Three fonts loaded and used for their roles; all labels uppercase + tracked.
 - [ ] Main visual (if any) is drawn inline SVG in the palette; no stock photo, emoji or unrequested 3D library.
