@@ -1,0 +1,13 @@
+{
+  "name": "polished-artifact",
+  "version": "0.1.0",
+  "description": "UI style skills that make AI agents build polished, consistent HTML pages and artifacts. Each skill is one visual style; craft-ui is the default.",
+  "keywords": [
+    "ui",
+    "design-system",
+    "html",
+    "artifacts",
+    "styles"
+  ],
+  "license": "MIT"
+}

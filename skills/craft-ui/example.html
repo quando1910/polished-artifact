@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32 Rover</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Asap:wght@400;500;600;700&family=Asap+Semi+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="layout.css">
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="craft.js"></script>
+<style>
+  /* Page-specific CSS goes here. Keep it short; tokens.css and layout.css do the rest. */
+</style>
+</head>
+<body class="explorer">
+
+<div id="loader" class="blueprint" aria-hidden="true">
+  <div class="loader-inner">
+    <svg class="logo" width="64" height="64"></svg>
+    <h1>ESP32 Rover</h1>
+    <div class="progress"><i></i></div>
+    <div class="eyebrow">Building the rover</div>
+  </div>
+</div>
+
+<div class="app">
+  <nav class="rail" aria-label="Main">
+    <button class="btn" aria-label="Home" aria-current="true"><i data-lucide="house"></i></button>
+    <button class="btn" aria-label="Lessons"><i data-lucide="book-open"></i></button>
+    <button class="btn" aria-label="Parts"><i data-lucide="cpu"></i></button>
+    <button class="btn" aria-label="Simulate"><i data-lucide="monitor-play"></i></button>
+    <span class="sep"></span>
+    <button class="btn" id="theme" aria-label="Toggle theme"><i data-lucide="moon"></i></button>
+  </nav>
+
+  <header class="top">
+    <div class="brand">
+      <svg class="logo"></svg>
+      <div>
+        <h1>ESP32 Rover</h1>
+        <div class="eyebrow">Explore · Wire · Drive</div>
+      </div>
+    </div>
+    <div class="status panel">
+      <span class="icon-box"><i data-lucide="book-open"></i></span>
+      <div class="grow"><b>Build</b><div class="progress"><i id="buildbar" style="width:40%"></i></div></div>
+      <span class="mono" id="buildcount">2/5</span>
+    </div>
+    <div class="clock" id="clock"></div>
+  </header>
+
+  <main class="stage blueprint signals" id="stage">
+    <svg class="traces" preserveAspectRatio="none" viewBox="0 0 1000 700" aria-hidden="true">
+      <path d="M0 90 H120 L150 60 H300"/><circle cx="300" cy="60" r="4"/>
+      <path d="M0 140 H70 L100 170 V260"/><circle cx="100" cy="260" r="4"/>
+      <path d="M1000 610 H880 L850 640 H700"/><circle cx="700" cy="640" r="4"/>
+      <path d="M1000 120 H930 L900 90 V20"/><circle cx="900" cy="20" r="4"/>
+      <path d="M40 700 V600 L70 570 H180"/><circle cx="180" cy="570" r="4"/>
+    </svg>
+    <svg id="scene" viewBox="-235 -150 570 430" role="img" aria-label="Isometric drawing of an ESP32 toy car"></svg>
+    <div class="readout hint">Click a part to inspect it</div>
+    <div class="viewbar panel">
+      <button class="btn" id="btn-labels" aria-pressed="true" title="Labels"><i data-lucide="tag"></i></button>
+      <button class="btn" id="btn-signals" aria-pressed="true" title="Signals"><i data-lucide="activity"></i></button>
+      <button class="btn" id="btn-drive" aria-pressed="false" title="Drive"><i data-lucide="play"></i></button>
+    </div>
+  </main>
+
+  <aside class="inspector">
+    <section class="panel">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+        <button class="tab" role="tab" data-tab="pinout" aria-selected="false">Pinout</button>
+        <button class="tab" role="tab" data-tab="example" aria-selected="false">Example</button>
+        <button class="tab" role="tab" data-tab="specs" aria-selected="false">Specs</button>
+      </div>
+      <div class="panel-body" id="tabbody" style="margin-top:10px"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h3>Try it yourself</h3>
+        <div style="display:flex;gap:6px">
+          <button class="btn" id="copy" title="Copy code"><i data-lucide="copy"></i></button>
+          <button class="btn btn-primary" id="run" title="Run"><i data-lucide="play"></i></button>
+        </div>
+      </div>
+      <pre class="code" id="code"></pre>
+      <div class="console"><b>Serial</b><span id="serial">idle — press run</span></div>
+    </section>
+  </aside>
+
+  <section class="steps">
+    <div class="eyebrow">Lessons</div>
+    <div class="steps-row" id="steps"></div>
+  </section>
+</div>
+
+<script>
+const { box, discX, cylX, wheel, spin, part, wire, tag, readout, P } = Craft.iso;
+
+/* ---------- Data ---------- */
+const PARTS = {
+  esp32: { title: 'ESP32 DevKit', desc: 'The brain. A dual-core 240 MHz chip with Wi-Fi and Bluetooth. It reads the distance sensor and tells the motor driver which way to spin.',
+    feats: [['chip', 'Dual-core, 240 MHz, 520 KB RAM'], ['wifi', 'Wi-Fi + Bluetooth: drive it from your phone'], ['pwm', 'PWM on almost any GPIO, 0–255 duty']],
+    pins: [['GPIO 25', 'L298N IN1'], ['GPIO 26', 'L298N IN2'], ['GPIO 27', 'L298N IN3'], ['GPIO 14', 'L298N IN4'], ['GPIO 5', 'HC-SR04 TRIG'], ['GPIO 18', 'HC-SR04 ECHO'], ['VIN', 'L298N 5V out']],
+    specs: [['Logic level', '3.3 V'], ['Clock', '240 MHz'], ['Flash', '4 MB'], ['GPIO', '34'], ['Current', '~80 mA']],
+    code: ['void setup() {', '  Serial.begin(115200);', '  Serial.println("Rover ready");', '}'] },
+  l298n: { title: 'L298N Driver', desc: 'The muscle. The ESP32 pins are too weak to turn a motor, so this H-bridge switches battery power to the motors in either direction.',
+    feats: [['bolt', 'Up to 2 A per channel, 5–35 V'], ['swap', 'Two H-bridges: forward and reverse'], ['pwm', 'Speed set by PWM on IN pins']],
+    pins: [['IN1 / IN2', 'Left motor direction'], ['IN3 / IN4', 'Right motor direction'], ['12V', 'Battery +'], ['GND', 'Battery − and ESP32 GND'], ['5V', 'Feeds ESP32 VIN']],
+    specs: [['Driver', 'L298N dual H-bridge'], ['Motor supply', '5–35 V'], ['Peak current', '2 A / ch'], ['Logic', '5 V (3.3 V OK)']],
+    code: ['analogWrite(IN1, 180);  // left forward', 'analogWrite(IN2, 0);'] },
+  battery: { title: '2× 18650 Pack', desc: 'Two lithium cells in series give about 7.4 V — enough for the motors, and the driver steps it down to 5 V for the ESP32.',
+    feats: [['bolt', '7.4 V nominal, 8.4 V full'], ['clock', '~40 min of driving'], ['warn', 'Never short the leads']],
+    pins: [['Red (+)', 'L298N 12V'], ['Black (−)', 'L298N GND']],
+    specs: [['Cells', '2S 18650'], ['Voltage', '7.4 V'], ['Capacity', '2600 mAh']],
+    code: ['// no code: power only'] },
+  motors: { title: 'TT Gear Motors', desc: 'Yellow DC motors with a 1:48 gearbox. Slow but strong — perfect for a toy car. Spin both the same way to go straight, opposite to turn.',
+    feats: [['gear', '1:48 gearbox, ~200 RPM at 6 V'], ['swap', 'Reverse by swapping polarity'], ['pwm', 'Below ~90 PWM they stall']],
+    pins: [['Left motor', 'L298N OUT1 / OUT2'], ['Right motor', 'L298N OUT3 / OUT4']],
+    specs: [['Voltage', '3–6 V'], ['No-load speed', '200 RPM'], ['Wheel', '65 mm']],
+    code: ['void forward(int s) {', '  analogWrite(IN1, s); analogWrite(IN3, s);', '}'] },
+  sonar: { title: 'HC-SR04 Sensor', desc: 'The eyes. It sends an ultrasonic ping and times the echo. Distance = time × speed of sound ÷ 2.',
+    feats: [['wave', 'Range 2–400 cm, ±3 mm'], ['clock', 'Ping every 60 ms'], ['warn', 'ECHO is 5 V: use a divider for the ESP32']],
+    pins: [['TRIG', 'GPIO 5'], ['ECHO', 'GPIO 18 (via divider)'], ['VCC', '5V'], ['GND', 'GND']],
+    specs: [['Frequency', '40 kHz'], ['Range', '2–400 cm'], ['Angle', '15°']],
+    code: ['long t = pulseIn(ECHO, HIGH);', 'int cm = t * 0.034 / 2;'] },
+};
+const ICONS = { chip: 'cpu', wifi: 'wifi', pwm: 'activity', bolt: 'zap', swap: 'arrow-left-right', clock: 'clock', warn: 'triangle-alert', gear: 'cog', wave: 'radar' };
+const MAIN = [
+  'const int TRIG = 5, ECHO = 18;',
+  'const int IN1 = 25, IN3 = 27;',
+  '',
+  'int readCm() {',
+  '  digitalWrite(TRIG, HIGH); delayMicroseconds(10);',
+  '  digitalWrite(TRIG, LOW);',
+  '  return pulseIn(ECHO, HIGH) * 0.034 / 2;',
+  '}',
+  '',
+  'void loop() {',
+  '  int cm = readCm();',
+  '  int speed = cm > 25 ? 180 : 0;   // stop near walls',
+  '  analogWrite(IN1, speed); analogWrite(IN3, speed);',
+  '}',
+];
+
+/* ---------- Scene: only the drawing is page-specific ---------- */
+const eye = cy => cylX(305, 313, cy, 58, 13) + discX(313.5, cy, 58, 8, '#4a5164');
+const motor = (x, y) => box(x, y, 10, 50, 40, 20, '#e0a53a');
+const pins = y => Array.from({ length: 9 }, (_, i) => box(158 + i * 7, y, 42, 3, 3, 3, '#d4b26a')).join('');
+Craft.iso.render(Craft.$('#scene'), `<g id="car" class="hw">
+  ${wheel(60, -16, -4, 30, 30)}${wheel(240, -16, -4, 30, 30)}
+  ${part('motors', motor(35, 2) + motor(215, 2) + motor(35, 128) + motor(215, 128))}
+  ${box(0, 0, 30, 300, 170, 6, '#e6d6bc')}
+  ${part('battery', box(20, 18, 36, 92, 54, 10, '#2b3350') + box(26, 24, 46, 80, 19, 14, '#3f7f8e') + box(26, 47, 46, 80, 19, 14, '#3f7f8e'))}
+  ${part('esp32', box(150, 52, 36, 122, 62, 6, '#1f2a48') + box(226, 66, 42, 38, 34, 5, '#cfc8bb') + box(266, 74, 42, 8, 18, 5, '#9aa0aa') + pins(54) + pins(109))}
+  ${part('l298n', box(30, 96, 36, 72, 64, 6, '#c4473a') + box(44, 104, 42, 42, 30, 26, '#2a3146') +
+     Array.from({ length: 5 }, (_, i) => box(46 + i * 8, 104, 68, 4, 30, 4, '#3a4260')).join('') + box(92, 110, 42, 8, 40, 7, '#2a56a3'))}
+  ${wire([186, 112, 45], [96, 116, 49], '#1aa3a1')}${wire([193, 112, 45], [96, 124, 49], '#d99a2b', 34)}
+  ${wire([200, 112, 45], [96, 132, 49], '#2a56a3', 28)}${wire([207, 112, 45], [96, 140, 49], '#c0652d', 22)}
+  ${wire([106, 60, 52], [70, 150, 42], '#c4473a', 26)}${wire([100, 40, 52], [50, 150, 42], '#18213d', 22)}
+  ${wire([244, 56, 45], [300, 70, 60], '#127a78', 36)}${wire([251, 56, 45], [300, 100, 60], '#7a8a3a', 30)}
+  ${part('sonar', box(300, 42, 36, 5, 86, 42, '#2a56a3') + eye(66) + eye(104))}
+  ${wheel(60, 174, 186, 30, 30)}${wheel(240, 174, 186, 30, 30)}
+  ${tag([210, 60, 50], -10, -70, 'ESP32 DevKit', 'esp32')}${tag([60, 128, 70], -150, 20, 'L298N driver', 'l298n')}
+  ${tag([60, 30, 60], -40, -64, '2× 18650', 'battery')}${tag([310, 85, 80], 16, -46, 'HC-SR04', 'sonar')}
+  ${tag([240, 186, 15], 30, 36, 'TT motor', 'motors')}
+  ${readout([310, 85, 36], 20, 32, 'ro-dist', '80 cm')}${readout([30, 128, 50], -170, 52, 'ro-pwm', 'PWM 0')}
+</g>`);
+
+/* ---------- Inspector ---------- */
+let current = 'esp32', tab = 'overview';
+const feature = ([k, text]) => `<div class="feature"><span class="icon-box"><i data-lucide="${ICONS[k]}"></i></span><span>${text}</span></div>`;
+const table = rows => `<table class="kv">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
+function renderTab() {
+  const p = PARTS[current];
+  Craft.$('#tabbody').innerHTML = `<div class="eyebrow">Part</div><h2>${p.title}</h2>` + {
+    overview: `<p>${p.desc}</p>${p.feats.map(feature).join('')}`,
+    pinout: table(p.pins),
+    example: `<pre class="code">${Craft.highlight(p.code)}</pre>`,
+    specs: table(p.specs),
+  }[tab];
+  Craft.icons();
+}
+const select = Craft.selectable(Craft.$('#scene'), id => { current = id; renderTab(); });
+Craft.tabs(Craft.$('.inspector'), t => { tab = t; renderTab(); });
+
+/* ---------- Code card + drive simulation ---------- */
+Craft.$('#code').innerHTML = Craft.highlight(MAIN);
+Craft.$('#copy').onclick = () => navigator.clipboard?.writeText(MAIN.join('\n'));
+let driving = false, t0 = 0, angle = 0;
+function frame(t) {
+  if (!driving) return;
+  const k = ((t - t0) / 4000) % 1, pos = k < .7 ? k / .7 * 70 : 70 - (k - .7) / .3 * 70;
+  const cm = Math.round(80 - pos), speed = k < .7 ? (cm > 25 ? 180 : 0) : 140, [dx, dy] = P(pos, 0, 0);
+  Craft.$('#car').setAttribute('transform', `translate(${dx.toFixed(1)} ${dy.toFixed(1)})`);
+  angle += (k < .7 ? -1 : 1) * speed / 2600; spin(angle);
+  Craft.set('ro-dist', cm + ' cm'); Craft.set('ro-pwm', 'PWM ' + speed);
+  Craft.set('serial', `distance: ${cm} cm  →  speed ${speed}`);
+  requestAnimationFrame(frame);
+}
+function setDrive(on) {
+  driving = on;
+  Craft.$('#btn-drive').setAttribute('aria-pressed', on);
+  Craft.$('#run').innerHTML = `<i data-lucide="${on ? 'pause' : 'play'}"></i>`; Craft.icons();
+  if (on) { t0 = performance.now(); requestAnimationFrame(frame); }
+  else { Craft.$('#car').removeAttribute('transform'); Craft.set('serial', 'stopped'); }
+}
+Craft.$('#run').onclick = Craft.$('#btn-drive').onclick = () => setDrive(!driving);
+Craft.toggle(Craft.$('#btn-labels'), on => Craft.$('#stage').classList.toggle('nolabels', !on));
+Craft.toggle(Craft.$('#btn-signals'), on => Craft.$('#stage').classList.toggle('signals', on));
+
+/* ---------- Steps, clock, theme ---------- */
+const STEPS = [['Meet the chassis', '#e6d6bc', true], ['Wire the motors', '#e0a53a', true], ['Power it up', '#3f7f8e'], ['Read the distance', '#2a56a3'], ['Avoid obstacles', '#c4473a']];
+Craft.$('#steps').innerHTML = STEPS.map((s, i) =>
+  `<button class="step-card${s[2] ? ' done' : ''}"${i === 2 ? ' aria-current="true"' : ''}><svg viewBox="-60 -40 120 90"><g class="hw">${box(0, 0, 0, 60, 40, 18, s[1])}</g></svg><span>${i + 1}. ${s[0]}</span></button>`).join('');
+Craft.clock(Craft.$('#clock'));
+Craft.themeToggle(Craft.$('#theme'));
+
+select('esp32');
+Craft.ready();
+</script>
+</body>
+</html>

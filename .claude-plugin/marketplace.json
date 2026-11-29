@@ -1,0 +1,11 @@
+{
+  "name": "polished-artifact",
+  "owner": { "name": "polished-artifact maintainers" },
+  "plugins": [
+    {
+      "name": "polished-artifact",
+      "source": "./",
+      "description": "UI style skills for polished, consistent HTML pages and artifacts."
+    }
+  ]
+}
